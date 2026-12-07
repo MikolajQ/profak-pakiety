@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProFak – paczki dla Debiana, Ubuntu, Fedory i openSUSE</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #1b1b1b; background: #fff; }
+  pre { background: #f3f3f3; padding: .75rem 1rem; overflow-x: auto; border-radius: 4px; }
+  code { font: 14px/1.4 ui-monospace, monospace; }
+  h2 { margin-top: 2rem; }
+  @media (prefers-color-scheme: dark) { body { color: #e6e6e6; background: #161616; } pre { background: #262626; } a { color: #8ab4f8; } }
+</style>
+</head>
+<body>
+<h1>ProFak – repozytorium paczek</h1>
+<p><a href="https://github.com/lkosson/profak">ProFak</a> to prosty, darmowy program do fakturowania (KSeF, JPK, PIT, ZUS) autorstwa Łukasza Kossona.
+To repozytorium jest <strong>nieoficjalne</strong>: zawiera niezmienione pliki programu z wydań autora, spakowane jako <code>.deb</code> i <code>.rpm</code>.
+Nowe wersje pojawiają się tu automatycznie w ciągu doby od wydania. Źródła paczek: <a href="https://github.com/MikolajQ/profak-pakiety">MikolajQ/profak-pakiety</a>.</p>
+
+<h2>Debian 12+, Ubuntu 22.04+, Linux Mint 21+</h2>
+<pre><code>sudo curl -fsSL -o /etc/apt/sources.list.d/profak.sources @ADRES@/profak.sources
+sudo apt update
+sudo apt install profak</code></pre>
+
+<h2>Fedora, RHEL i pochodne</h2>
+<pre><code>sudo curl -fsSL -o /etc/yum.repos.d/profak.repo @ADRES@/profak.repo
+sudo dnf install profak</code></pre>
+
+<h2>openSUSE</h2>
+<pre><code>sudo zypper addrepo @ADRES@/profak.repo
+sudo zypper install profak</code></pre>
+
+<p>Aktualizacje przychodzą razem z resztą systemu. Program instaluje się w <code>/opt/profak</code>, a baza danych domyślnie trafia do
+<code>~/.local/share/ProFak</code> (tak samo jak w paczce <code>profak-bin</code> z AUR).</p>
+
+<p>Klucz podpisujący: <a href="@ADRES@/profak.asc">profak.asc</a>, odcisk <code>B6FE A198 E4B5 96A6 3F09 27F4 38B0 CFA0 C188 25FD</code>.</p>
+
+<p>Problemy z samym programem zgłaszaj <a href="https://github.com/lkosson/profak/issues">autorowi</a>, a problemy z paczkami lub instalacją –
+<a href="https://github.com/MikolajQ/profak-pakiety/issues">tutaj</a>.</p>
+</body>
+</html>

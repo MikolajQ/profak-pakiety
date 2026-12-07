@@ -1,0 +1,220 @@
+name: Aktualizacja repozytorium
+
+# Codziennie sprawdza wydania lkosson/profak. Dla nowej wersji buduje .deb i
+# .rpm z oficjalnego ProFak-X-linux.tar.gz, testuje instalację i start
+# programu w czystych kontenerach, zapisuje paczki jako wydanie tego
+# repozytorium i publikuje podpisane repozytorium APT/RPM na GitHub Pages.
+# Nieudany przebieg z harmonogramu GitHub zgłasza mailem.
+
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+    inputs:
+      strona:
+        description: "Opublikuj stronę także bez nowych paczek"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - WYDANIE
+      - profak.yaml
+      - "pliki/**"
+      - "skrypty/**"
+      - "strona/**"
+      - ".github/workflows/aktualizuj.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repozytorium
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: lkosson/profak
+  ADRES: https://mikolajq.github.io/profak-pakiety
+  GPG_ID: B6FEA198E4B596A63F0927F438B0CFA0C18825FD
+  NFPM_WERSJA: 2.49.0
+  NFPM_SHA256: 2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      budowac: ${{ steps.plan.outputs.budowac }}
+      tagi: ${{ steps.plan.outputs.tagi }}
+      najnowsza: ${{ steps.plan.outputs.najnowsza }}
+      publikowac: ${{ steps.plan.outputs.budowac != '[]' || github.event_name == 'push' || inputs.strona == true }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: skrypty/plan.sh | tee -a "$GITHUB_OUTPUT"
+      # GitHub wyłącza harmonogram w publicznym repo po 60 dniach bez zmian;
+      # ponowne włączenie przez API odnawia ten termin.
+      - name: Podtrzymanie harmonogramu
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/aktualizuj.yml/enable"
+
+  paczki:
+    needs: plan
+    if: needs.plan.outputs.budowac != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cel: ${{ fromJSON(needs.plan.outputs.budowac) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Narzędzia
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q icoutils
+          curl -fsSL -o /tmp/nfpm.tar.gz "https://github.com/goreleaser/nfpm/releases/download/v$NFPM_WERSJA/nfpm_${NFPM_WERSJA}_Linux_x86_64.tar.gz"
+          echo "$NFPM_SHA256  /tmp/nfpm.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/nfpm.tar.gz -C /usr/local/bin nfpm
+      - name: Budowanie
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLUCZ: ${{ secrets.REPO_GPG_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$KLUCZ" > "$RUNNER_TEMP/klucz.asc"
+          NFPM_RPM_KLUCZ="$RUNNER_TEMP/klucz.asc" skrypty/zbuduj-paczki.sh \
+            "${{ matrix.cel.wersja }}" "${{ matrix.cel.wydanie }}" wyjscie
+          rm -f "$RUNNER_TEMP/klucz.asc"
+          cp profak.asc wyjscie/
+      - name: Zawartość paczek
+        run: |
+          dpkg-deb --info wyjscie/*.deb
+          sudo apt-get install -y -q rpm
+          rpm -qip wyjscie/*.rpm
+          echo "== Requires:"; rpm -qp --requires wyjscie/*.rpm
+          echo "== Recommends:"; rpm -qp --recommends wyjscie/*.rpm
+          rpm -qp --dump wyjscie/*.rpm | awk '$1 !~ "^/opt/profak/" || $1 ~ "^/opt/profak/[^/]*$" {print $1, $5}' | head -n 40
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paczki-${{ matrix.cel.wersja }}-${{ matrix.cel.wydanie }}
+          path: wyjscie/
+          retention-days: 7
+
+  test:
+    needs: paczki
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        obraz:
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - ubuntu:26.04
+          - debian:12
+          - debian:13
+          - fedora:latest
+          - opensuse/tumbleweed
+          - opensuse/leap:16.0
+    container: ${{ matrix.obraz }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: paczki-*
+          merge-multiple: true
+          path: paczki
+      - run: bash skrypty/test-paczki.sh paczki wyniki
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-${{ strategy.job-index }}
+          path: wyniki/
+          retention-days: 7
+
+  wydanie:
+    needs: [plan, paczki, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        cel: ${{ fromJSON(needs.plan.outputs.budowac) }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: paczki-${{ matrix.cel.wersja }}-${{ matrix.cel.wydanie }}
+          path: wyjscie
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          W: ${{ matrix.cel.wersja }}
+          N: ${{ matrix.cel.wydanie }}
+        run: |
+          cd wyjscie
+          rm -f profak.asc
+          sha256sum -- *.deb *.rpm > SHA256SUMS
+          gh release create "v$W-$N" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "ProFak $W (paczki, wydanie $N)" \
+            --notes "Paczki z niezmienionymi plikami z https://github.com/$UPSTREAM/releases/tag/v$W. Instalacja z repozytorium: $ADRES" \
+            -- *.deb *.rpm SHA256SUMS
+
+  # Po nieudanym buildzie albo teście strona zostaje, jaka była.
+  strona:
+    needs: [plan, paczki, test, wydanie]
+    if: >-
+      always() && needs.plan.result == 'success' &&
+      needs.plan.outputs.publikowac == 'true' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.wdrozenie.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Narzędzia
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q apt-utils createrepo-c
+      - name: Paczki z wydań
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAGI: ${{ needs.plan.outputs.tagi }}
+        run: |
+          mkdir paczki
+          for tag in $(jq -r '.[]' <<< "$TAGI"); do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "paczki/$tag"
+            (cd "paczki/$tag" && sha256sum -c SHA256SUMS && mv -- *.deb *.rpm ..)
+          done
+      - name: Repozytorium
+        env:
+          KLUCZ: ${{ secrets.REPO_GPG_KEY }}
+        run: |
+          printf '%s\n' "$KLUCZ" | gpg --batch --import
+          skrypty/zbuduj-repo.sh paczki strona-wynik
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: strona-wynik
+      - id: wdrozenie
+        uses: actions/deploy-pages@v4
+
+  test-repo:
+    needs: [plan, strona]
+    if: always() && needs.strona.result == 'success'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        obraz: [ubuntu:24.04, debian:12, fedora:latest, opensuse/tumbleweed]
+    container: ${{ matrix.obraz }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash skrypty/test-repo.sh "$ADRES" "${{ needs.plan.outputs.najnowsza }}"
