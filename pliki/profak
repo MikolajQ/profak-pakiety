@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /opt/profak/ProFak "$@"
+exec /usr/lib/profak/ProFak "$@"

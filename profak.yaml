@@ -1,5 +1,5 @@
 # nfpm: paczki .deb i .rpm z oficjalnego archiwum ProFak-X-linux.tar.gz.
-# Pliki programu trafiają bez zmian do /opt/profak – tak jak w paczce .deb
+# Pliki programu trafiają bez zmian do /usr/lib/profak – tak jak w paczce .deb
 # budowanej przez autora (Instalator/deb), żeby jedną dało się zastąpić drugą.
 # Zmienne ustawia skrypty/zbuduj-paczki.sh.
 name: profak
@@ -23,7 +23,7 @@ description: |-
 
 contents:
   - src: ./build/ProFak/bin/
-    dst: /opt/profak/
+    dst: /usr/lib/profak/
     type: tree
   - src: ./pliki/profak
     dst: /usr/bin/profak

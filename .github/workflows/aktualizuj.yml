@@ -98,7 +98,7 @@ jobs:
           rpm -qip wyjscie/*.rpm
           echo "== Requires:"; rpm -qp --requires wyjscie/*.rpm
           echo "== Recommends:"; rpm -qp --recommends wyjscie/*.rpm
-          rpm -qp --dump wyjscie/*.rpm | awk '$1 !~ "^/opt/profak/" || $1 ~ "^/opt/profak/[^/]*$" {print $1, $5}' | head -n 40
+          rpm -qp --dump wyjscie/*.rpm | awk '$1 !~ "^/usr/lib/profak/" || $1 ~ "^/usr/lib/profak/[^/]*$" {print $1, $5}' | head -n 40
       - uses: actions/upload-artifact@v7
         with:
           name: paczki-${{ matrix.cel.wersja }}-${{ matrix.cel.wydanie }}

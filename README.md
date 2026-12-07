@@ -35,7 +35,7 @@ Klucz podpisujący: [`profak.asc`](profak.asc), odcisk `B6FE A198 E4B5 96A6 3F09
 
 ## Co jest w paczce
 
-- `/opt/profak` – pliki programu z wydania, bez zmian (ujednolicone są tylko uprawnienia),
+- `/usr/lib/profak` – pliki programu z wydania, bez zmian (ujednolicone są tylko uprawnienia),
 - `/usr/bin/profak`, wpis w menu i ikony,
 - licencja (sekcja „Licencja” z README programu).
 
