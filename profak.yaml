@@ -101,8 +101,9 @@ overrides:
       - "libgcc_s.so.1()(64bit)"
       - "(libicu or libicu80 or libicu79 or libicu78 or libicu77 or libicu76 or libicu75 or libicu74 or libicu73)"
       # Avalonia bez żadnej czcionki pada przy pierwszym tekście (openSUSE
-      # nie dociąga czcionek z fontconfig; Debian i Fedora tak).
-      - "font(:lang=pl)"
+      # nie dociąga czcionek z fontconfig; Debian i Fedora tak). W nawiasach,
+      # bo inaczej nfpm bierze „=” za porównanie wersji.
+      - "(font(:lang=pl) or font(:lang=en))"
     recommends:
       - xdg-utils
       - "libgtk-3.so.0()(64bit)"
