@@ -67,7 +67,21 @@ for _ in $(seq 180); do
   kill -0 "$pid" 2>/dev/null || { wynik=proces-zakonczony; break; }
   sleep 1
 done
-sleep 3 # okno zdąży się narysować do zrzutu
+# Samo okno to za mało: wyjątek przy rysowaniu (np. brak czcionek) zabija
+# proces dopiero po jego utworzeniu. Program musi przeżyć jeszcze chwilę
+# bez nieobsłużonego wyjątku i bez okna błędu.
+if [[ $wynik == ok ]]; then
+  sleep 10
+  if ! kill -0 "$pid" 2>/dev/null; then
+    wynik=proces-zakonczony-po-otwarciu-okna
+  elif grep -q 'Unhandled exception' "$wyniki/profak.log"; then
+    wynik=wyjatek-w-logu
+  else
+    case "$(xwininfo -root -tree 2>/dev/null || true)" in
+      *'"ProFak - B'*) wynik=okno-bledu ;;
+    esac
+  fi
+fi
 xwd -root -silent > "$wyniki/ekran.xwd" 2>/dev/null || true
 xwininfo -root -tree > "$wyniki/okna.txt" 2>&1 || true
 kill "$pid" 2>/dev/null || true

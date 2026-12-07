@@ -51,7 +51,7 @@ jobs:
       najnowsza: ${{ steps.plan.outputs.najnowsza }}
       publikowac: ${{ steps.plan.outputs.budowac != '[]' || github.event_name == 'push' || inputs.strona == true }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,7 +72,7 @@ jobs:
       matrix:
         cel: ${{ fromJSON(needs.plan.outputs.budowac) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Narzędzia
         run: |
           sudo apt-get update -q
@@ -99,7 +99,7 @@ jobs:
           echo "== Requires:"; rpm -qp --requires wyjscie/*.rpm
           echo "== Recommends:"; rpm -qp --recommends wyjscie/*.rpm
           rpm -qp --dump wyjscie/*.rpm | awk '$1 !~ "^/opt/profak/" || $1 ~ "^/opt/profak/[^/]*$" {print $1, $5}' | head -n 40
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: paczki-${{ matrix.cel.wersja }}-${{ matrix.cel.wydanie }}
           path: wyjscie/
@@ -122,15 +122,15 @@ jobs:
           - opensuse/leap:16.0
     container: ${{ matrix.obraz }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: paczki-*
           merge-multiple: true
           path: paczki
       - run: bash skrypty/test-paczki.sh paczki wyniki
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-${{ strategy.job-index }}
           path: wyniki/
@@ -145,7 +145,7 @@ jobs:
       matrix:
         cel: ${{ fromJSON(needs.plan.outputs.budowac) }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: paczki-${{ matrix.cel.wersja }}-${{ matrix.cel.wydanie }}
           path: wyjscie
@@ -173,13 +173,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.wdrozenie.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Narzędzia
         run: |
           sudo apt-get update -q
@@ -200,11 +201,11 @@ jobs:
         run: |
           printf '%s\n' "$KLUCZ" | gpg --batch --import
           skrypty/zbuduj-repo.sh paczki strona-wynik
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: strona-wynik
       - id: wdrozenie
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   test-repo:
     needs: [plan, strona]
@@ -216,5 +217,5 @@ jobs:
         obraz: [ubuntu:24.04, debian:12, fedora:latest, opensuse/tumbleweed]
     container: ${{ matrix.obraz }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: bash skrypty/test-repo.sh "$ADRES" "${{ needs.plan.outputs.najnowsza }}"
